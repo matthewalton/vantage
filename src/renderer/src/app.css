@@ -624,6 +624,49 @@ button.primary:disabled {
   word-break: break-word;
 }
 
+.recipe-summary {
+  width: 100%;
+  max-width: 440px;
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.recipe-summary h4 {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.recipe-targets,
+.recipe-issues {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.recipe-targets li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.recipe-target-name {
+  font-weight: 600;
+}
+
+.recipe-target-port {
+  color: var(--text-dim);
+}
+
+.recipe-issues li {
+  color: #f28b82;
+  line-height: 1.4;
+}
+
 .sidebar-reveal {
   position: absolute;
   top: 14px;

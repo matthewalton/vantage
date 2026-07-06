@@ -5,6 +5,7 @@ import { app, BrowserWindow } from 'electron'
 import { GITHUB_CLIENT_ID } from './config'
 import { GitHubForge } from './forge/github'
 import { broadcast, registerIpc } from './ipc'
+import { loadRecipe } from './recipe/recipe'
 import { Session } from './session'
 import { createTokenStore } from './token-store'
 import { createCommandRunner } from './workspace/command'
@@ -52,6 +53,7 @@ void app.whenReady().then(() => {
       ])
       return { headSha: detail.headSha, changedPaths: files.map((file) => file.path) }
     },
+    loadRecipe,
     onEvent: (event) => broadcast('workspace:state', event),
   })
   registerIpc(session, workspaces)

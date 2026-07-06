@@ -70,6 +70,7 @@ function makeManager(overrides: Partial<WorkspaceDeps> = {}): {
     loadPullRequest: vi
       .fn()
       .mockResolvedValue({ headSha: 'abc123', changedPaths: ['src/a.ts', 'src/b.ts'] }),
+    loadRecipe: vi.fn().mockResolvedValue({ status: 'missing' }),
     onEvent: (event) => events.push(event),
     removeDir,
     ...overrides,
@@ -128,6 +129,7 @@ describe('open', () => {
       phase: 'ready',
       worktreePath: DIR,
       changedPaths: ['src/a.ts', 'src/b.ts'],
+      recipe: { status: 'missing' },
     })
     const relevant = calls.filter((call) => !call.args.includes('rev-parse') && !isTeardown(call))
     expect(relevant).toEqual([
@@ -139,6 +141,35 @@ describe('open', () => {
       },
       { command: 'pnpm', args: ['install'], cwd: DIR },
     ])
+  })
+
+  it('loads the recipe from the finished worktree and carries it in the ready state', async () => {
+    const recipe = {
+      status: 'valid' as const,
+      recipe: {
+        targets: [
+          {
+            name: 'web',
+            workspace: 'web',
+            start: 'pnpm dev',
+            port: 3000,
+            health: null,
+            seed: null,
+            credentials: null,
+            services: [],
+          },
+        ],
+      },
+    }
+    const loadRecipe = vi.fn().mockResolvedValue(recipe)
+    const { manager, events } = makeManager({ loadRecipe })
+
+    await manager.open(REPO, NUMBER)
+
+    expect(loadRecipe).toHaveBeenCalledWith(DIR)
+    const state = events.at(-1)?.state
+    expect(state?.phase).toBe('ready')
+    expect(state?.phase === 'ready' && state.recipe).toEqual(recipe)
   })
 
   it('streams install output into the preparing log', async () => {

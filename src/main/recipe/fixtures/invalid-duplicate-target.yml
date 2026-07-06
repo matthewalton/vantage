@@ -1,0 +1,9 @@
+targets:
+  web:
+    workspace: web
+    start: pnpm dev
+    port: 3000
+  web:
+    workspace: web-two
+    start: pnpm dev
+    port: 3001

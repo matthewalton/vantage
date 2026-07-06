@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 
-import type { PullRequestSummary, WorkspaceState, WorkspaceStep } from '../../../shared/types'
+import type {
+  PullRequestSummary,
+  RecipeLoadResult,
+  WorkspaceState,
+  WorkspaceStep,
+} from '../../../shared/types'
 
 const STEP_LABELS: Record<WorkspaceStep, string> = {
   fetching: 'Fetching the pull request…',
@@ -149,7 +154,51 @@ export default function WorkspacePanel({ pr, state }: WorkspacePanelProps) {
             {state.changedPaths.length} changed {state.changedPaths.length === 1 ? 'file' : 'files'}{' '}
             checked out with dependencies installed. The app will launch here in a later slice.
           </p>
+          <RecipeSummary recipe={state.recipe} />
         </div>
+      )
+  }
+}
+
+/** Shows what the repo's .vantage.yml recipe makes runnable — or exactly why it doesn't. */
+function RecipeSummary({ recipe }: { recipe: RecipeLoadResult }) {
+  switch (recipe.status) {
+    case 'valid':
+      return (
+        <div className="recipe-summary">
+          <h4>Recipe targets</h4>
+          <ul className="recipe-targets">
+            {recipe.recipe.targets.map((target) => (
+              <li key={target.name}>
+                <span className="recipe-target-name">{target.name}</span>
+                <span className="recipe-target-port">port {target.port}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    case 'invalid':
+      return (
+        <div className="recipe-summary">
+          <h4>
+            <code>.vantage.yml</code> has problems
+          </h4>
+          <ul className="recipe-issues">
+            {recipe.issues.map((issue) => (
+              <li key={`${issue.path}:${issue.message}`}>
+                <code>{issue.path}</code> {issue.message}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    case 'missing':
+      return (
+        <p className="placeholder">
+          This repository has no <code>.vantage.yml</code> recipe, so Vantage doesn&apos;t know how
+          to launch its apps yet. A recipe can be added by hand for now — inference will draft one
+          in a later slice.
+        </p>
       )
   }
 }

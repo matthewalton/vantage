@@ -1,0 +1,6 @@
+targets:
+  web:
+    start: pnpm dev
+  api:
+    workspace: api
+    port: 4000

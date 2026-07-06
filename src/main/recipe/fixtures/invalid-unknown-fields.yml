@@ -1,0 +1,6 @@
+version: 2
+targets:
+  web:
+    workspace: web
+    start: pnpm dev
+    prot: 3000

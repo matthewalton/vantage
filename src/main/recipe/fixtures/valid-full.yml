@@ -1,0 +1,17 @@
+targets:
+  web:
+    workspace: '@acme/web'
+    start: pnpm dev
+    port: 3000
+    health: /api/health
+    seed: pnpm run seed
+    credentials: reviewer
+    services:
+      - postgres
+      - redis
+  admin:
+    workspace: '@acme/admin'
+    start: pnpm dev --filter admin
+    port: 3100
+    health: /healthz
+    services: [postgres]

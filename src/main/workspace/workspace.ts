@@ -2,6 +2,7 @@ import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import type {
+  RecipeLoadResult,
   RepoLocateResult,
   WorkspaceEvent,
   WorkspaceState,
@@ -21,6 +22,8 @@ export interface WorkspaceDeps {
   /** Directory holding all Vantage-managed worktrees. */
   worktreeRoot: string
   loadPullRequest(repo: string, number: number): Promise<PullRequestCheckout>
+  /** Reads .vantage.yml from the prepared worktree; never rejects. */
+  loadRecipe(worktreePath: string): Promise<RecipeLoadResult>
   onEvent(event: WorkspaceEvent): void
   /** Overridable for tests; defaults to a recursive fs.rm. */
   removeDir?: (path: string) => Promise<void>
@@ -214,7 +217,9 @@ export class WorkspaceManager {
         return
       }
 
-      emit({ phase: 'ready', worktreePath: dir, changedPaths: pr.changedPaths })
+      const recipe = await this.deps.loadRecipe(dir)
+      if (signal.aborted) return
+      emit({ phase: 'ready', worktreePath: dir, changedPaths: pr.changedPaths, recipe })
     } catch (error) {
       if (signal.aborted) return
       emit({

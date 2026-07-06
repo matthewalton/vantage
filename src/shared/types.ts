@@ -46,6 +46,40 @@ export interface PullRequestFile {
 
 export type AuthState = { status: 'signed-out' } | { status: 'signed-in'; user: ForgeUser }
 
+/** One runnable app described by the repo's .vantage.yml. */
+export interface RecipeTarget {
+  name: string
+  /** pnpm workspace the app lives in. */
+  workspace: string
+  /** Command that starts the app, run inside the workspace. */
+  start: string
+  port: number
+  /** Path polled until it responds; null means an open port is enough. */
+  health: string | null
+  /** Command that seeds the app's data; null when the app needs none. */
+  seed: string | null
+  /** Name of the test-credential entry used to sign in; null for no login. */
+  credentials: string | null
+  /** docker-compose services the app depends on. */
+  services: string[]
+}
+
+export interface Recipe {
+  targets: RecipeTarget[]
+}
+
+export interface RecipeIssue {
+  /** Where the problem is, e.g. 'targets.web.port'; '.vantage.yml' for file-level problems. */
+  path: string
+  message: string
+}
+
+export type RecipeLoadResult =
+  | { status: 'valid'; recipe: Recipe }
+  | { status: 'invalid'; issues: RecipeIssue[] }
+  /** No .vantage.yml in the repo — distinct so recipe inference can offer to draft one. */
+  | { status: 'missing' }
+
 export type WorkspaceStep = 'fetching' | 'checking-out' | 'installing'
 
 export type WorkspaceState =
@@ -54,7 +88,7 @@ export type WorkspaceState =
   | { phase: 'needs-repo'; message: string | null }
   | { phase: 'needs-trust'; repoPath: string }
   | { phase: 'preparing'; step: WorkspaceStep; log: string[] }
-  | { phase: 'ready'; worktreePath: string; changedPaths: string[] }
+  | { phase: 'ready'; worktreePath: string; changedPaths: string[]; recipe: RecipeLoadResult }
   | { phase: 'error'; message: string; log: string[] }
 
 export interface WorkspaceEvent {

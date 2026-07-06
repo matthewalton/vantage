@@ -1,0 +1,5 @@
+targets:
+  web:
+    workspace: web
+    start: pnpm dev
+    port: 5173
