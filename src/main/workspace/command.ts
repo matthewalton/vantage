@@ -25,7 +25,7 @@ const OUTPUT_CAP = 8_192
 // pnpm's install locations, so git/pnpm would be "not found" outside a
 // terminal. GIT_TERMINAL_PROMPT keeps git from hanging on a credential prompt
 // no one can see.
-function commandEnv(): NodeJS.ProcessEnv {
+export function commandEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: '0' }
   const extras = [
     '/opt/homebrew/bin',

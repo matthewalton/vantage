@@ -2,10 +2,12 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 import type {
   AuthState,
+  LiveViewBounds,
   PullRequestDetail,
   PullRequestFile,
   PullRequestSummary,
   RepoLocateResult,
+  RunnerEvent,
   SignInStart,
   WorkspaceEvent,
 } from '../shared/types'
@@ -51,6 +53,19 @@ const api = {
       ipcRenderer.invoke('workspace:locate', repo),
     onState: (callback: (event: WorkspaceEvent) => void): (() => void) =>
       subscribe('workspace:state', callback),
+  },
+  runner: {
+    start: (repo: string, number: number, target: string): Promise<void> =>
+      ipcRenderer.invoke('runner:start', repo, number, target),
+    onState: (callback: (event: RunnerEvent) => void): (() => void) =>
+      subscribe('runner:state', callback),
+  },
+  liveView: {
+    attach: (repo: string, number: number, bounds: LiveViewBounds): Promise<void> =>
+      ipcRenderer.invoke('live-view:attach', repo, number, bounds),
+    setBounds: (bounds: LiveViewBounds): Promise<void> =>
+      ipcRenderer.invoke('live-view:set-bounds', bounds),
+    detach: (): Promise<void> => ipcRenderer.invoke('live-view:detach'),
   },
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke('shell:open-external', url),
 }

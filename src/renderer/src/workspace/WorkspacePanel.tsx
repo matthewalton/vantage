@@ -4,10 +4,12 @@ import type {
   AffectedTarget,
   PullRequestSummary,
   RecipeLoadResult,
+  RunnerState,
   TargetResolution,
   WorkspaceState,
   WorkspaceStep,
 } from '../../../shared/types'
+import RunnerPane, { soleAffectedTarget } from '../runner/RunnerPane'
 
 const STEP_LABELS: Record<WorkspaceStep, string> = {
   fetching: 'Fetching the pull request…',
@@ -41,14 +43,15 @@ export function useWorkspace(pr: PullRequestSummary): WorkspaceState {
 interface WorkspacePanelProps {
   pr: PullRequestSummary
   state: WorkspaceState
+  runnerState: RunnerState
 }
 
 /**
  * Renders the workspace in the App pane: prompts to locate the clone and to
- * trust the repo, then shows checkout/install progress until the worktree is
- * ready for the Runner slice to launch the app in.
+ * trust the repo, shows checkout/install progress, then — when exactly one
+ * app is affected — hands the pane to the Runner's live view of that app.
  */
-export default function WorkspacePanel({ pr, state }: WorkspacePanelProps) {
+export default function WorkspacePanel({ pr, state, runnerState }: WorkspacePanelProps) {
   const [declined, setDeclined] = useState(false)
   const [locateError, setLocateError] = useState<string | null>(null)
 
@@ -147,19 +150,25 @@ export default function WorkspacePanel({ pr, state }: WorkspacePanelProps) {
           </div>
         </div>
       )
-    case 'ready':
+    case 'ready': {
+      const target = soleAffectedTarget(state)
+      if (target) {
+        return <RunnerPane pr={pr} target={target} state={runnerState} />
+      }
       return (
         <div className="workspace-panel centered-panel">
           <h3>Worktree ready</h3>
           <p className="workspace-path">{state.worktreePath}</p>
           <p className="placeholder">
             {state.changedPaths.length} changed {state.changedPaths.length === 1 ? 'file' : 'files'}{' '}
-            checked out with dependencies installed. The app will launch here in a later slice.
+            checked out with dependencies installed. Auto-launch needs exactly one affected app;
+            picking between several arrives in a later slice.
           </p>
           <AffectedApps resolution={state.targets} />
           <RecipeSummary recipe={state.recipe} />
         </div>
       )
+    }
   }
 }
 
@@ -261,7 +270,7 @@ function RecipeSummary({ recipe }: { recipe: RecipeLoadResult }) {
   }
 }
 
-function WorkspaceLog({ lines }: { lines: string[] }) {
+export function WorkspaceLog({ lines }: { lines: string[] }) {
   const ref = useRef<HTMLPreElement>(null)
 
   useEffect(() => {

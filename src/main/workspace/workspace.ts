@@ -85,6 +85,18 @@ export class WorkspaceManager {
     })
   }
 
+  /** The prepared worktree and recipe, or null until the workspace is ready.
+   * The Runner starts from this so the renderer never dictates paths or
+   * commands — only which recipe target to launch. */
+  readyState(
+    repo: string,
+    number: number,
+  ): { worktreePath: string; recipe: RecipeLoadResult } | null {
+    const state = this.entries.get(keyOf(repo, number))?.state
+    if (state?.phase !== 'ready') return null
+    return { worktreePath: state.worktreePath, recipe: state.recipe }
+  }
+
   /** Tears down every workspace; called when the app quits. */
   async disposeAll(): Promise<void> {
     await Promise.all(

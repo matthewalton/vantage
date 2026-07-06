@@ -1,7 +1,9 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 
-import type { RepoLocateResult } from '../shared/types'
+import type { LiveViewBounds, RepoLocateResult } from '../shared/types'
 import { GITHUB_CLIENT_ID } from './config'
+import type { LiveViewManager } from './runner/live-view'
+import type { Runner } from './runner/runner'
 import type { Session } from './session'
 import type { WorkspaceManager } from './workspace/workspace'
 
@@ -18,7 +20,25 @@ function prRef(repo: unknown, number: unknown): { repo: string; number: number }
   return { repo, number }
 }
 
-export function registerIpc(session: Session, workspaces: WorkspaceManager): void {
+function liveViewBounds(value: unknown): LiveViewBounds {
+  const bounds = value as Partial<LiveViewBounds> | null
+  if (
+    typeof bounds?.x !== 'number' ||
+    typeof bounds.y !== 'number' ||
+    typeof bounds.width !== 'number' ||
+    typeof bounds.height !== 'number'
+  ) {
+    throw new Error('Invalid live view bounds')
+  }
+  return { x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height }
+}
+
+export function registerIpc(
+  session: Session,
+  workspaces: WorkspaceManager,
+  runners: Runner,
+  liveViews: LiveViewManager,
+): void {
   ipcMain.handle('auth:get-state', async () => {
     await session.restore()
     return session.state
@@ -51,12 +71,43 @@ export function registerIpc(session: Session, workspaces: WorkspaceManager): voi
   })
   ipcMain.handle('workspace:open', (_event, repo: unknown, number: unknown) => {
     const ref = prRef(repo, number)
-    // Fire and forget: progress streams back over workspace:state events.
-    void workspaces.open(ref.repo, ref.number)
+    // A relaunch may still hold processes inside the worktree that open is
+    // about to recreate, so the runner always stops first. Fire and forget:
+    // progress streams back over workspace:state events.
+    void runners.stop(ref.repo, ref.number).then(() => workspaces.open(ref.repo, ref.number))
   })
   ipcMain.handle('workspace:close', (_event, repo: unknown, number: unknown) => {
     const ref = prRef(repo, number)
-    void workspaces.close(ref.repo, ref.number)
+    liveViews.detach()
+    void runners.stop(ref.repo, ref.number).then(() => workspaces.close(ref.repo, ref.number))
+  })
+  ipcMain.handle('runner:start', (_event, repo: unknown, number: unknown, target: unknown) => {
+    const ref = prRef(repo, number)
+    if (typeof target !== 'string') throw new Error('Invalid target name')
+    const ready = workspaces.readyState(ref.repo, ref.number)
+    if (!ready || ready.recipe.status !== 'valid') {
+      throw new Error('The workspace is not ready to launch an app')
+    }
+    const recipeTarget = ready.recipe.recipe.targets.find((entry) => entry.name === target)
+    if (!recipeTarget) {
+      throw new Error(`The recipe has no target named "${target}"`)
+    }
+    // Fire and forget: progress streams back over runner:state events.
+    void runners.start(ref.repo, ref.number, ready.worktreePath, recipeTarget)
+  })
+  ipcMain.handle('live-view:attach', (event, repo: unknown, number: unknown, bounds: unknown) => {
+    const ref = prRef(repo, number)
+    // The URL comes from the runner's own healthy state, never the renderer.
+    const url = runners.currentUrl(ref.repo, ref.number)
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!url || !window) return
+    liveViews.attach(window, url, liveViewBounds(bounds))
+  })
+  ipcMain.handle('live-view:set-bounds', (_event, bounds: unknown) => {
+    liveViews.setBounds(liveViewBounds(bounds))
+  })
+  ipcMain.handle('live-view:detach', () => {
+    liveViews.detach()
   })
   ipcMain.handle('workspace:trust', (_event, repo: unknown) => {
     if (typeof repo !== 'string') throw new Error('Invalid repo')

@@ -121,6 +121,33 @@ export interface WorkspaceEvent {
   state: WorkspaceState
 }
 
+/**
+ * Lifecycle of one target's live app for an open PR: backing services come up,
+ * the dev server starts in the worktree, health is polled, then the app runs
+ * until the PR closes. 'failed' covers both a launch that never got healthy
+ * and a crash afterwards — message says which, log shows why.
+ */
+export type RunnerState =
+  | { phase: 'idle' }
+  | { phase: 'starting-services'; target: string; log: string[] }
+  | { phase: 'starting'; target: string; log: string[] }
+  | { phase: 'healthy'; target: string; url: string; log: string[] }
+  | { phase: 'failed'; target: string; message: string; log: string[] }
+
+export interface RunnerEvent {
+  repo: string
+  number: number
+  state: RunnerState
+}
+
+/** Renderer-measured rectangle (CSS pixels) the embedded live view must fill. */
+export interface LiveViewBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
 export type RepoLocateResult = { ok: true } | { ok: false; cancelled?: true; message?: string }
 
 export interface SignInStart {

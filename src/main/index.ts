@@ -6,8 +6,12 @@ import { GITHUB_CLIENT_ID } from './config'
 import { GitHubForge } from './forge/github'
 import { broadcast, registerIpc } from './ipc'
 import { loadRecipe } from './recipe/recipe'
+import { probePort, waitForHealthy } from './runner/health'
+import { LiveViewManager } from './runner/live-view'
+import { startShellProcess } from './runner/process'
+import { Runner } from './runner/runner'
 import { Session } from './session'
-import { resolveWorktreeTargets } from './targets/graph'
+import { loadWorkspaceGraph, resolveWorktreeTargets } from './targets/graph'
 import { createTokenStore } from './token-store'
 import { createCommandRunner } from './workspace/command'
 import { createRepoRegistry } from './workspace/repo-registry'
@@ -60,7 +64,25 @@ void app.whenReady().then(() => {
       resolveWorktreeTargets(worktreePath, changedPaths, recipe, runner),
     onEvent: (event) => broadcast('workspace:state', event),
   })
-  registerIpc(session, workspaces)
+  const runners = new Runner({
+    commands: runner,
+    startProcess: startShellProcess,
+    workspaceDir: async (worktreePath, workspace) => {
+      const graph = await loadWorkspaceGraph(worktreePath, runner)
+      if (!graph.ok) return null
+      // Recipes may name the workspace by package name or by directory,
+      // matching the target resolver's interpretation.
+      const pkg = graph.packages.find(
+        (candidate) => candidate.name === workspace || candidate.dir === workspace,
+      )
+      return pkg ? join(worktreePath, pkg.dir) : null
+    },
+    probePort,
+    waitForHealthy,
+    onEvent: (event) => broadcast('runner:state', event),
+  })
+  const liveViews = new LiveViewManager()
+  registerIpc(session, workspaces, runners, liveViews)
   void session.restore()
 
   createWindow()
@@ -71,21 +93,27 @@ void app.whenReady().then(() => {
     }
   })
 
-  // Worktrees must not outlive the app; quitting waits for their teardown.
+  // Neither dev servers nor worktrees may outlive the app; quitting waits for
+  // teardown, runners first — a dev server must not run in (or docker-compose
+  // read from) a worktree that is being deleted.
+  const disposeEverything = (): Promise<void> =>
+    runners.disposeAll().then(() => workspaces.disposeAll())
   let disposed = false
   app.on('before-quit', (event) => {
     if (disposed) return
     disposed = true
     event.preventDefault()
-    void workspaces.disposeAll().finally(() => app.quit())
+    void disposeEverything().finally(() => app.quit())
   })
 
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') {
       app.quit()
     } else {
-      // The renderer is gone, so no PR is open anymore; free the disk now.
-      void workspaces.disposeAll()
+      // The renderer is gone, so no PR is open anymore; free the processes and
+      // disk now.
+      liveViews.detach()
+      void disposeEverything()
     }
   })
 })

@@ -697,3 +697,59 @@ button.primary:disabled {
   color: var(--text);
   border-color: var(--accent);
 }
+
+.runner-pane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.runner-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.runner-url {
+  flex: 1;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.runner-toolbar button {
+  border: 1px solid var(--border);
+  background: var(--pane-bg);
+  color: var(--text);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.runner-toolbar button:hover {
+  border-color: var(--accent);
+}
+
+/* The pixels here belong to the main process's WebContentsView, which is
+   layered exactly over this element; the background only shows while the
+   embedded page is still loading. */
+.live-view-host {
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  border-radius: 6px;
+}
+
+.runner-pane .workspace-log {
+  flex: 0 0 160px;
+}
