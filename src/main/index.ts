@@ -2,6 +2,7 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
+import icon from '../../assets/icon.png?asset'
 import { createClaudeCredentialStore } from './agent/credential-store'
 import { AgentSessions } from './agent/session'
 import { GITHUB_CLIENT_ID } from './config'
@@ -46,6 +47,9 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  // Unpackaged runs (pnpm dev) have no app bundle to supply a dock icon, so
+  // the dock shows Electron's default unless it is set at runtime.
+  app.dock?.setIcon(icon)
   const forge = new GitHubForge({ clientId: GITHUB_CLIENT_ID })
   const session = new Session(forge, createTokenStore(), (state) =>
     broadcast('auth:state-changed', state),
