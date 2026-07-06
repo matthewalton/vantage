@@ -1,46 +1,53 @@
 import type { AuthState, ForgeUser, PullRequestSummary, SignInStart } from '../shared/types'
-import { ForgeAuthError, type Forge } from './forge/forge'
+import { ForgeAuthError, type Forge, type TokenSet } from './forge/forge'
 import type { TokenStore } from './token-store'
+
+/** Refresh this long before the access token's stated expiry. */
+const EXPIRY_MARGIN_MS = 60_000
 
 /**
  * Holds the current forge auth session in the main process: restores the
- * persisted token on launch, runs the device-flow sign-in, and is the only
- * place the token itself lives. The renderer only ever sees AuthState.
+ * persisted tokens on launch, runs the device-flow sign-in, refreshes the
+ * access token when it expires, and is the only place tokens themselves live.
+ * The renderer only ever sees AuthState.
  */
 export class Session {
-  private token: string | null = null
+  private tokens: TokenSet | null = null
   private user: ForgeUser | null = null
   private pollAbort: AbortController | null = null
   private restoring: Promise<void> | null = null
+  private refreshing: Promise<string> | null = null
 
   constructor(
     private readonly forge: Forge,
     private readonly tokenStore: TokenStore,
     private readonly onChange: (state: AuthState) => void,
+    private readonly now: () => number = Date.now,
   ) {}
 
   get state(): AuthState {
     return this.user ? { status: 'signed-in', user: this.user } : { status: 'signed-out' }
   }
 
-  /** Restore a persisted token on launch; clears it if it no longer works. */
+  /** Restore persisted tokens on launch; clears them if they no longer work. */
   restore(): Promise<void> {
     this.restoring ??= this.doRestore()
     return this.restoring
   }
 
   private async doRestore(): Promise<void> {
-    const token = await this.tokenStore.load()
-    if (!token) return
+    const tokens = await this.tokenStore.load()
+    if (!tokens) return
+    this.tokens = tokens
     try {
-      this.user = await this.forge.getAuthenticatedUser(token)
-      this.token = token
+      this.user = await this.forge.getAuthenticatedUser(await this.freshAccessToken())
     } catch (error) {
+      this.tokens = null
       if (error instanceof ForgeAuthError) {
         await this.tokenStore.clear()
       }
-      // Network errors leave the token in place; the user just isn't signed
-      // in this launch and can retry.
+      // Network errors leave the stored tokens in place; the user just isn't
+      // signed in this launch and can retry.
     }
     this.onChange(this.state)
   }
@@ -57,10 +64,10 @@ export class Session {
 
     void (async () => {
       try {
-        const token = await this.forge.pollForAccessToken(grant, abort.signal)
-        this.user = await this.forge.getAuthenticatedUser(token)
-        this.token = token
-        await this.tokenStore.save(token)
+        const tokens = await this.forge.pollForAccessToken(grant, abort.signal)
+        this.user = await this.forge.getAuthenticatedUser(tokens.accessToken)
+        this.tokens = tokens
+        await this.tokenStore.save(tokens)
         this.onChange(this.state)
       } catch (error) {
         if (error instanceof ForgeAuthError && error.code === 'cancelled') return
@@ -74,23 +81,53 @@ export class Session {
   async signOut(): Promise<void> {
     this.pollAbort?.abort()
     this.pollAbort = null
-    this.token = null
+    this.tokens = null
     this.user = null
     await this.tokenStore.clear()
     this.onChange(this.state)
   }
 
   async listOpenPullRequests(): Promise<PullRequestSummary[]> {
-    if (!this.token) {
+    if (!this.tokens) {
       throw new Error('Not signed in')
     }
     try {
-      return await this.forge.listOpenPullRequests(this.token)
+      return await this.forge.listOpenPullRequests(await this.freshAccessToken())
     } catch (error) {
       if (error instanceof ForgeAuthError && error.code === 'unauthorized') {
         await this.signOut()
       }
       throw error
     }
+  }
+
+  /** Returns a usable access token, refreshing it first if it has expired. */
+  private freshAccessToken(): Promise<string> {
+    const tokens = this.tokens
+    if (!tokens) {
+      return Promise.reject(new Error('Not signed in'))
+    }
+    if (tokens.expiresAt === null || this.now() < tokens.expiresAt - EXPIRY_MARGIN_MS) {
+      return Promise.resolve(tokens.accessToken)
+    }
+    // Refresh tokens are single-use, so concurrent callers must share one
+    // refresh rather than each spending the token.
+    this.refreshing ??= this.doRefresh(tokens).finally(() => {
+      this.refreshing = null
+    })
+    return this.refreshing
+  }
+
+  private async doRefresh(tokens: TokenSet): Promise<string> {
+    if (!tokens.refreshToken) {
+      throw new ForgeAuthError('The GitHub session expired; sign in again', 'unauthorized')
+    }
+    const refreshed = await this.forge.refreshAccessToken(tokens.refreshToken)
+    // Skip if the session changed under us (signed out mid-refresh).
+    if (this.tokens === tokens) {
+      this.tokens = refreshed
+      await this.tokenStore.save(refreshed)
+    }
+    return refreshed.accessToken
   }
 }

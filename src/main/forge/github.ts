@@ -4,16 +4,17 @@ import {
   type Forge,
   type ForgeUser,
   type PullRequestSummary,
+  type TokenSet,
 } from './forge'
 
 const OAUTH_BASE = 'https://github.com'
 const API_BASE = 'https://api.github.com'
-const OAUTH_SCOPE = 'repo'
 
 interface GitHubForgeOptions {
   clientId: string
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
+  now?: () => number
 }
 
 interface DeviceCodeResponse {
@@ -26,6 +27,8 @@ interface DeviceCodeResponse {
 
 interface AccessTokenResponse {
   access_token?: string
+  expires_in?: number
+  refresh_token?: string
   error?: string
 }
 
@@ -55,17 +58,19 @@ export class GitHubForge implements Forge {
   private readonly clientId: string
   private readonly fetch: typeof fetch
   private readonly sleep: (ms: number) => Promise<void>
+  private readonly now: () => number
 
   constructor(options: GitHubForgeOptions) {
     this.clientId = options.clientId
     this.fetch = options.fetch ?? fetch
     this.sleep = options.sleep ?? defaultSleep
+    this.now = options.now ?? Date.now
   }
 
   async requestDeviceCode(): Promise<DeviceCodeGrant> {
+    // GitHub Apps take no scope; permissions come from the app installation.
     const body = await this.postForm<DeviceCodeResponse>(`${OAUTH_BASE}/login/device/code`, {
       client_id: this.clientId,
-      scope: OAUTH_SCOPE,
     })
     return {
       deviceCode: body.device_code,
@@ -76,7 +81,7 @@ export class GitHubForge implements Forge {
     }
   }
 
-  async pollForAccessToken(grant: DeviceCodeGrant, signal?: AbortSignal): Promise<string> {
+  async pollForAccessToken(grant: DeviceCodeGrant, signal?: AbortSignal): Promise<TokenSet> {
     let intervalMs = grant.interval * 1000
     const deadline = Date.now() + grant.expiresIn * 1000
 
@@ -96,7 +101,7 @@ export class GitHubForge implements Forge {
       )
 
       if (body.access_token) {
-        return body.access_token
+        return this.toTokenSet(body.access_token, body)
       }
       switch (body.error) {
         case 'authorization_pending':
@@ -113,6 +118,30 @@ export class GitHubForge implements Forge {
       }
     }
     throw new ForgeAuthError('The device code expired before sign-in completed', 'expired')
+  }
+
+  async refreshAccessToken(refreshToken: string): Promise<TokenSet> {
+    // Device-flow tokens refresh with just the client ID — no secret needed.
+    const body = await this.postForm<AccessTokenResponse>(
+      `${OAUTH_BASE}/login/oauth/access_token`,
+      {
+        client_id: this.clientId,
+        grant_type: 'refresh_token',
+        refresh_token: refreshToken,
+      },
+    )
+    if (!body.access_token) {
+      throw new ForgeAuthError('The GitHub session expired; sign in again', 'unauthorized')
+    }
+    return this.toTokenSet(body.access_token, body)
+  }
+
+  private toTokenSet(accessToken: string, body: AccessTokenResponse): TokenSet {
+    return {
+      accessToken,
+      expiresAt: body.expires_in != null ? this.now() + body.expires_in * 1000 : null,
+      refreshToken: body.refresh_token ?? null,
+    }
   }
 
   async getAuthenticatedUser(token: string): Promise<ForgeUser> {

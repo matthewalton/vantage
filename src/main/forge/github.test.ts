@@ -12,11 +12,14 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+const NOW = 1_751_000_000_000
+
 function forgeWithResponses(responses: Response[]): { forge: GitHubForge; calls: FetchCall[] } {
   const calls: FetchCall[] = []
   const forge = new GitHubForge({
     clientId: 'test-client-id',
     sleep: () => Promise.resolve(),
+    now: () => NOW,
     fetch: (input, init) => {
       calls.push({ url: String(input), init })
       const next = responses.shift()
@@ -36,7 +39,7 @@ const grant: DeviceCodeGrant = {
 }
 
 describe('requestDeviceCode', () => {
-  it('posts the client id and maps the grant', async () => {
+  it('posts the client id without a scope and maps the grant', async () => {
     const { forge, calls } = forgeWithResponses([
       jsonResponse({
         device_code: 'device-123',
@@ -50,6 +53,8 @@ describe('requestDeviceCode', () => {
     expect(await forge.requestDeviceCode()).toEqual(grant)
     expect(calls[0].url).toBe('https://github.com/login/device/code')
     expect(String(calls[0].init?.body)).toContain('client_id=test-client-id')
+    // GitHub Apps take no scope; permissions come from the app installation.
+    expect(String(calls[0].init?.body)).not.toContain('scope')
   })
 })
 
@@ -58,12 +63,26 @@ describe('pollForAccessToken', () => {
     const { forge, calls } = forgeWithResponses([
       jsonResponse({ error: 'authorization_pending' }),
       jsonResponse({ error: 'slow_down' }),
-      jsonResponse({ access_token: 'gho_token' }),
+      jsonResponse({ access_token: 'ghu_token', expires_in: 28800, refresh_token: 'ghr_token' }),
     ])
 
-    expect(await forge.pollForAccessToken(grant)).toBe('gho_token')
+    expect(await forge.pollForAccessToken(grant)).toEqual({
+      accessToken: 'ghu_token',
+      expiresAt: NOW + 28800 * 1000,
+      refreshToken: 'ghr_token',
+    })
     expect(calls).toHaveLength(3)
     expect(calls.every((c) => c.url === 'https://github.com/login/oauth/access_token')).toBe(true)
+  })
+
+  it('maps a non-expiring token to a set without expiry or refresh token', async () => {
+    const { forge } = forgeWithResponses([jsonResponse({ access_token: 'ghu_token' })])
+
+    expect(await forge.pollForAccessToken(grant)).toEqual({
+      accessToken: 'ghu_token',
+      expiresAt: null,
+      refreshToken: null,
+    })
   })
 
   it('fails with an expired error when the device code expires', async () => {
@@ -90,6 +109,35 @@ describe('pollForAccessToken', () => {
       code: 'cancelled',
     })
     expect(calls).toHaveLength(0)
+  })
+})
+
+describe('refreshAccessToken', () => {
+  it('posts the refresh grant without a secret and maps the rotated token set', async () => {
+    const { forge, calls } = forgeWithResponses([
+      jsonResponse({ access_token: 'ghu_new', expires_in: 28800, refresh_token: 'ghr_new' }),
+    ])
+
+    expect(await forge.refreshAccessToken('ghr_old')).toEqual({
+      accessToken: 'ghu_new',
+      expiresAt: NOW + 28800 * 1000,
+      refreshToken: 'ghr_new',
+    })
+    expect(calls[0].url).toBe('https://github.com/login/oauth/access_token')
+    const body = String(calls[0].init?.body)
+    expect(body).toContain('grant_type=refresh_token')
+    expect(body).toContain('refresh_token=ghr_old')
+    expect(body).toContain('client_id=test-client-id')
+    expect(body).not.toContain('client_secret')
+  })
+
+  it('raises unauthorized when the refresh token is no longer valid', async () => {
+    const { forge } = forgeWithResponses([jsonResponse({ error: 'bad_refresh_token' })])
+
+    await expect(forge.refreshAccessToken('ghr_stale')).rejects.toMatchObject({
+      name: 'ForgeAuthError',
+      code: 'unauthorized',
+    })
   })
 })
 

@@ -1,4 +1,5 @@
-// OAuth device flow needs a client ID but no secret, so this is safe to ship.
+// The GitHub App device flow needs a client ID but no secret, so this is safe
+// to ship.
 // Precedence: shell env (runtime override) > .env/.env.local (baked in at
 // build time via envPrefix) > committed default.
 const DEFAULT_GITHUB_CLIENT_ID = ''
