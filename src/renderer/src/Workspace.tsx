@@ -2,6 +2,7 @@ import { useReducer, type ReactNode } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 
 import type { PullRequestSummary } from '../../shared/types'
+import AgentSidebar from './agent/AgentSidebar'
 import { initialLayout, layoutReducer, type MainPane } from './lib/layout'
 import PullRequestView from './pr/PullRequestView'
 import { useRunner } from './runner/RunnerPane'
@@ -91,7 +92,7 @@ export default function Workspace({ pr, onBack }: WorkspaceProps) {
                   </button>
                 </header>
                 <div className="pane-body">
-                  <p className="placeholder">The AI agent will live here</p>
+                  <AgentSidebar pr={pr} />
                 </div>
               </section>
             </Panel>

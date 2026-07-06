@@ -140,6 +140,37 @@ export interface RunnerEvent {
   state: RunnerState
 }
 
+/** Which Claude credential form the user connected. */
+export type ClaudeCredentialKind = 'api-key' | 'subscription-token'
+
+/** Whether a Claude credential is connected; the secret never reaches the renderer. */
+export type ClaudeAuthState =
+  | { status: 'disconnected' }
+  | { status: 'connected'; kind: ClaudeCredentialKind }
+
+/** One entry in the agent sidebar's transcript. */
+export type AgentTranscriptItem =
+  | { kind: 'text'; text: string }
+  | { kind: 'tool'; id: string; name: string; detail: string; status: 'running' | 'ok' | 'error' }
+  | { kind: 'error'; message: string }
+
+/**
+ * One agent session per open PR, at most one at a time: idle until "show me
+ * this in the app" starts one, then the transcript grows until the session
+ * finishes, fails, or the user stops it (which lands back in 'done').
+ */
+export type AgentState =
+  | { phase: 'idle' }
+  | { phase: 'running'; transcript: AgentTranscriptItem[] }
+  | { phase: 'done'; transcript: AgentTranscriptItem[] }
+  | { phase: 'failed'; message: string; transcript: AgentTranscriptItem[] }
+
+export interface AgentEvent {
+  repo: string
+  number: number
+  state: AgentState
+}
+
 /** Renderer-measured rectangle (CSS pixels) the embedded live view must fill. */
 export interface LiveViewBounds {
   x: number

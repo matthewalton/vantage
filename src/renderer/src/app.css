@@ -753,3 +753,169 @@ button.primary:disabled {
 .runner-pane .workspace-log {
   flex: 0 0 160px;
 }
+
+.agent-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  width: 100%;
+}
+
+.agent-connect h3 {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.agent-connect .placeholder,
+.agent-connect .hint {
+  line-height: 1.5;
+}
+
+.agent-connect-kinds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.agent-connect-kinds label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.agent-connect code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  background: var(--bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.agent-connect input[type='password'] {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 7px 9px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+}
+
+.agent-connect input[type='password']:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.agent-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.agent-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 10px 12px;
+  gap: 8px;
+}
+
+.agent-body > .placeholder {
+  margin: auto;
+  text-align: center;
+  line-height: 1.5;
+  max-width: 240px;
+}
+
+.agent-transcript {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.agent-text {
+  line-height: 1.5;
+  font-size: 12px;
+}
+
+.agent-tool {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.agent-tool-mark {
+  width: 12px;
+  flex-shrink: 0;
+  text-align: center;
+}
+
+.agent-tool-ok .agent-tool-mark {
+  color: #7ee2a8;
+}
+
+.agent-tool-error .agent-tool-mark {
+  color: #f28b82;
+}
+
+.agent-tool-name {
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.agent-tool-detail {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agent-finished {
+  flex-shrink: 0;
+}
+
+.agent-body > .error {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.agent-footer {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.agent-footer button {
+  border: 1px solid var(--border);
+  background: var(--pane-bg);
+  color: var(--text);
+  font-size: 11px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.agent-footer button:hover {
+  border-color: var(--accent);
+}
+
+.agent-stop {
+  color: #f28b82;
+}

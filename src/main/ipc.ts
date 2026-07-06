@@ -1,6 +1,8 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 
-import type { LiveViewBounds, RepoLocateResult } from '../shared/types'
+import type { ClaudeAuthState, LiveViewBounds, RepoLocateResult } from '../shared/types'
+import type { ClaudeCredentialStore } from './agent/credential-store'
+import type { AgentSessions } from './agent/session'
 import { GITHUB_CLIENT_ID } from './config'
 import type { LiveViewManager } from './runner/live-view'
 import type { Runner } from './runner/runner'
@@ -38,6 +40,8 @@ export function registerIpc(
   workspaces: WorkspaceManager,
   runners: Runner,
   liveViews: LiveViewManager,
+  claudeCredentials: ClaudeCredentialStore,
+  agents: AgentSessions,
 ): void {
   ipcMain.handle('auth:get-state', async () => {
     await session.restore()
@@ -78,6 +82,8 @@ export function registerIpc(
   })
   ipcMain.handle('workspace:close', (_event, repo: unknown, number: unknown) => {
     const ref = prRef(repo, number)
+    // The agent must not keep driving (or seeding) a workspace being torn down.
+    void agents.stop()
     liveViews.detach()
     void runners.stop(ref.repo, ref.number).then(() => workspaces.close(ref.repo, ref.number))
   })
@@ -127,6 +133,34 @@ export function registerIpc(
     if (picked.canceled || !path) return { ok: false, cancelled: true }
     return workspaces.locateRepo(repo, path)
   })
+  ipcMain.handle('claude-auth:get', async (): Promise<ClaudeAuthState> => {
+    const credential = await claudeCredentials.load()
+    return credential ? { status: 'connected', kind: credential.kind } : { status: 'disconnected' }
+  })
+  ipcMain.handle(
+    'claude-auth:connect',
+    async (_event, kind: unknown, value: unknown): Promise<ClaudeAuthState> => {
+      if (kind !== 'api-key' && kind !== 'subscription-token') {
+        throw new Error('Invalid credential kind')
+      }
+      const trimmed = typeof value === 'string' ? value.trim() : ''
+      if (!trimmed) throw new Error('Paste a credential first')
+      await claudeCredentials.save({ kind, value: trimmed })
+      return { status: 'connected', kind }
+    },
+  )
+  ipcMain.handle('claude-auth:disconnect', async (): Promise<ClaudeAuthState> => {
+    await claudeCredentials.clear()
+    return { status: 'disconnected' }
+  })
+  ipcMain.handle('agent:get-state', () => agents.state())
+  ipcMain.handle('agent:start', (_event, repo: unknown, number: unknown, filePath: unknown) => {
+    const ref = prRef(repo, number)
+    if (typeof filePath !== 'string' || !filePath) throw new Error('Invalid file path')
+    // Fire and forget: progress and failures stream back over agent:state.
+    void agents.start(ref.repo, ref.number, filePath)
+  })
+  ipcMain.handle('agent:stop', () => agents.stop())
   ipcMain.handle('shell:open-external', (_event, url: unknown) => {
     // PR descriptions link anywhere; https only keeps file:/app protocols out.
     if (typeof url === 'string' && url.startsWith('https://')) {

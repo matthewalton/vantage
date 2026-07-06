@@ -1,7 +1,11 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 
 import type {
+  AgentEvent,
+  AgentState,
   AuthState,
+  ClaudeAuthState,
+  ClaudeCredentialKind,
   LiveViewBounds,
   PullRequestDetail,
   PullRequestFile,
@@ -66,6 +70,20 @@ const api = {
     setBounds: (bounds: LiveViewBounds): Promise<void> =>
       ipcRenderer.invoke('live-view:set-bounds', bounds),
     detach: (): Promise<void> => ipcRenderer.invoke('live-view:detach'),
+  },
+  claude: {
+    getAuth: (): Promise<ClaudeAuthState> => ipcRenderer.invoke('claude-auth:get'),
+    connect: (kind: ClaudeCredentialKind, value: string): Promise<ClaudeAuthState> =>
+      ipcRenderer.invoke('claude-auth:connect', kind, value),
+    disconnect: (): Promise<ClaudeAuthState> => ipcRenderer.invoke('claude-auth:disconnect'),
+  },
+  agent: {
+    getState: (): Promise<AgentState> => ipcRenderer.invoke('agent:get-state'),
+    start: (repo: string, number: number, filePath: string): Promise<void> =>
+      ipcRenderer.invoke('agent:start', repo, number, filePath),
+    stop: (): Promise<void> => ipcRenderer.invoke('agent:stop'),
+    onState: (callback: (event: AgentEvent) => void): (() => void) =>
+      subscribe('agent:state', callback),
   },
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke('shell:open-external', url),
 }

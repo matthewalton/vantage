@@ -72,6 +72,12 @@ export class Runner {
     return state?.phase === 'healthy' ? state.url : null
   }
 
+  /** The healthy app's recipe target name; null while nothing is running. */
+  currentTarget(repo: string, number: number): string | null {
+    const state = this.entries.get(keyOf(repo, number))?.state
+    return state?.phase === 'healthy' ? state.target : null
+  }
+
   /** Stops every running target; called when the app quits. */
   async disposeAll(): Promise<void> {
     await Promise.all(

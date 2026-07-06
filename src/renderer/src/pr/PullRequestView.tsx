@@ -168,6 +168,17 @@ export default function PullRequestView({ pr, onBack }: PullRequestViewProps) {
         <div className="pr-view-actions">
           <button
             type="button"
+            disabled={!files[selectedIndex]}
+            onClick={() => {
+              const file = files[selectedIndex]
+              if (file) void window.vantage.agent.start(pr.repo, pr.number, file.path)
+            }}
+            title="Have the agent drive the running app to where this file's change surfaces"
+          >
+            ▶ Show me in app
+          </button>
+          <button
+            type="button"
             onClick={() => setShowDescription((value) => !value)}
             title={showDescription ? 'Hide description' : 'Show description'}
           >

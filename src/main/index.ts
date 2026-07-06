@@ -2,7 +2,10 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
+import { createClaudeCredentialStore } from './agent/credential-store'
+import { AgentSessions } from './agent/session'
 import { GITHUB_CLIENT_ID } from './config'
+import { Driver } from './driver/driver'
 import { GitHubForge } from './forge/github'
 import { broadcast, registerIpc } from './ipc'
 import { loadRecipe } from './recipe/recipe'
@@ -64,25 +67,71 @@ void app.whenReady().then(() => {
       resolveWorktreeTargets(worktreePath, changedPaths, recipe, runner),
     onEvent: (event) => broadcast('workspace:state', event),
   })
+  const workspaceDir = async (worktreePath: string, workspace: string): Promise<string | null> => {
+    const graph = await loadWorkspaceGraph(worktreePath, runner)
+    if (!graph.ok) return null
+    // Recipes may name the workspace by package name or by directory,
+    // matching the target resolver's interpretation.
+    const pkg = graph.packages.find(
+      (candidate) => candidate.name === workspace || candidate.dir === workspace,
+    )
+    return pkg ? join(worktreePath, pkg.dir) : null
+  }
   const runners = new Runner({
     commands: runner,
     startProcess: startShellProcess,
-    workspaceDir: async (worktreePath, workspace) => {
-      const graph = await loadWorkspaceGraph(worktreePath, runner)
-      if (!graph.ok) return null
-      // Recipes may name the workspace by package name or by directory,
-      // matching the target resolver's interpretation.
-      const pkg = graph.packages.find(
-        (candidate) => candidate.name === workspace || candidate.dir === workspace,
-      )
-      return pkg ? join(worktreePath, pkg.dir) : null
-    },
+    workspaceDir,
     probePort,
     waitForHealthy,
     onEvent: (event) => broadcast('runner:state', event),
   })
   const liveViews = new LiveViewManager()
-  registerIpc(session, workspaces, runners, liveViews)
+  const claudeCredentials = createClaudeCredentialStore()
+  const agents = new AgentSessions({
+    credentials: claudeCredentials,
+    pullRequest: (repo, number) => session.getPullRequest(repo, number),
+    files: (repo, number) => session.listPullRequestFiles(repo, number),
+    worktreePath: (repo, number) => workspaces.readyState(repo, number)?.worktreePath ?? null,
+    runningTarget: (repo, number) => {
+      const url = runners.currentUrl(repo, number)
+      const name = runners.currentTarget(repo, number)
+      const ready = workspaces.readyState(repo, number)
+      if (!url || !name || ready?.recipe.status !== 'valid') return null
+      const target = ready.recipe.recipe.targets.find((entry) => entry.name === name)
+      return target ? { target, url } : null
+    },
+    toolDeps: (repo, number) => ({
+      driver: new Driver({
+        webContents: () => liveViews.webContents,
+        appUrl: () => runners.currentUrl(repo, number),
+      }),
+      files: () => session.listPullRequestFiles(repo, number),
+      fileContent: async (path, version) => {
+        const detail = await session.getPullRequest(repo, number)
+        const ref = version === 'base' ? detail.baseSha : detail.headSha
+        return session.getFileContent(repo, path, ref)
+      },
+      target: () => {
+        const ready = workspaces.readyState(repo, number)
+        const name = runners.currentTarget(repo, number)
+        if (ready?.recipe.status !== 'valid' || !name) {
+          throw new Error('The app is no longer running')
+        }
+        const target = ready.recipe.recipe.targets.find((entry) => entry.name === name)
+        if (!target) throw new Error('The running target vanished from the recipe')
+        return target
+      },
+      runSeed: async (target) => {
+        const ready = workspaces.readyState(repo, number)
+        if (!ready) throw new Error('The workspace is no longer ready')
+        const dir = await workspaceDir(ready.worktreePath, target.workspace)
+        if (!dir || !target.seed) throw new Error('There is no seed command to run')
+        return runner.run('/bin/sh', ['-c', target.seed], { cwd: dir })
+      },
+    }),
+    onEvent: (event) => broadcast('agent:state', event),
+  })
+  registerIpc(session, workspaces, runners, liveViews, claudeCredentials, agents)
   void session.restore()
 
   createWindow()
