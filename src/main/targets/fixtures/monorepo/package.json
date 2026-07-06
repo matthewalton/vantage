@@ -1,0 +1,8 @@
+{
+  "name": "acme",
+  "private": true,
+  "devDependencies": {
+    "@acme/ui": "workspace:*",
+    "turbo": "^2.0.0"
+  }
+}

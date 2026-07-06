@@ -71,6 +71,7 @@ function makeManager(overrides: Partial<WorkspaceDeps> = {}): {
       .fn()
       .mockResolvedValue({ headSha: 'abc123', changedPaths: ['src/a.ts', 'src/b.ts'] }),
     loadRecipe: vi.fn().mockResolvedValue({ status: 'missing' }),
+    resolveTargets: vi.fn().mockResolvedValue({ status: 'no-recipe' }),
     onEvent: (event) => events.push(event),
     removeDir,
     ...overrides,
@@ -130,6 +131,7 @@ describe('open', () => {
       worktreePath: DIR,
       changedPaths: ['src/a.ts', 'src/b.ts'],
       recipe: { status: 'missing' },
+      targets: { status: 'no-recipe' },
     })
     const relevant = calls.filter((call) => !call.args.includes('rev-parse') && !isTeardown(call))
     expect(relevant).toEqual([
@@ -170,6 +172,24 @@ describe('open', () => {
     const state = events.at(-1)?.state
     expect(state?.phase).toBe('ready')
     expect(state?.phase === 'ready' && state.recipe).toEqual(recipe)
+  })
+
+  it('resolves affected targets against the worktree and carries them in the ready state', async () => {
+    const resolution = {
+      status: 'resolved' as const,
+      affected: [{ name: 'web', directlyChanged: true, via: [] }],
+      globalPaths: [],
+    }
+    const resolveTargets = vi.fn().mockResolvedValue(resolution)
+    const { manager, events } = makeManager({ resolveTargets })
+
+    await manager.open(REPO, NUMBER)
+
+    expect(resolveTargets).toHaveBeenCalledWith(DIR, ['src/a.ts', 'src/b.ts'], {
+      status: 'missing',
+    })
+    const state = events.at(-1)?.state
+    expect(state?.phase === 'ready' && state.targets).toEqual(resolution)
   })
 
   it('streams install output into the preparing log', async () => {

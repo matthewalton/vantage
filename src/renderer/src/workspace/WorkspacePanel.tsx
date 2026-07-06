@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 
 import type {
+  AffectedTarget,
   PullRequestSummary,
   RecipeLoadResult,
+  TargetResolution,
   WorkspaceState,
   WorkspaceStep,
 } from '../../../shared/types'
@@ -154,10 +156,66 @@ export default function WorkspacePanel({ pr, state }: WorkspacePanelProps) {
             {state.changedPaths.length} changed {state.changedPaths.length === 1 ? 'file' : 'files'}{' '}
             checked out with dependencies installed. The app will launch here in a later slice.
           </p>
+          <AffectedApps resolution={state.targets} />
           <RecipeSummary recipe={state.recipe} />
         </div>
       )
   }
+}
+
+/**
+ * Names the recipe targets this PR's changes reach, per the worktree's package
+ * graph — or says plainly that no runnable app is affected. Absent entirely
+ * when there is no valid recipe: RecipeSummary already explains that state.
+ */
+function AffectedApps({ resolution }: { resolution: TargetResolution }) {
+  if (resolution.status === 'no-recipe') return null
+  if (resolution.status === 'error') {
+    return (
+      <div className="recipe-summary">
+        <h4>Affected apps</h4>
+        <p className="affected-note">
+          Couldn&apos;t work out which apps this change affects: {resolution.message}
+        </p>
+      </div>
+    )
+  }
+  return (
+    <div className="recipe-summary">
+      <h4>Affected apps</h4>
+      {resolution.affected.length === 0 ? (
+        <p className="affected-note">No runnable app is affected by this change.</p>
+      ) : (
+        <ul className="recipe-targets">
+          {resolution.affected.map((target) => (
+            <li key={target.name}>
+              <span className="recipe-target-name">{target.name}</span>
+              <span className="affected-reason">{reasonFor(target)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {resolution.globalPaths.length > 0 && (
+        <p className="affected-note">
+          Repo-level {resolution.globalPaths.length === 1 ? 'file' : 'files'} changed (
+          {truncateList(resolution.globalPaths, 3)}), which can affect every app.
+        </p>
+      )}
+    </div>
+  )
+}
+
+function reasonFor(target: AffectedTarget): string {
+  const parts: string[] = []
+  if (target.directlyChanged) parts.push('changed directly')
+  if (target.via.length > 0) parts.push(`via ${target.via.join(', ')}`)
+  if (parts.length === 0) parts.push('repo-level change')
+  return parts.join(' · ')
+}
+
+function truncateList(items: string[], limit: number): string {
+  if (items.length <= limit) return items.join(', ')
+  return `${items.slice(0, limit).join(', ')} and ${items.length - limit} more`
 }
 
 /** Shows what the repo's .vantage.yml recipe makes runnable — or exactly why it doesn't. */

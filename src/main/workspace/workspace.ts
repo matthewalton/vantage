@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type {
   RecipeLoadResult,
   RepoLocateResult,
+  TargetResolution,
   WorkspaceEvent,
   WorkspaceState,
   WorkspaceStep,
@@ -24,6 +25,12 @@ export interface WorkspaceDeps {
   loadPullRequest(repo: string, number: number): Promise<PullRequestCheckout>
   /** Reads .vantage.yml from the prepared worktree; never rejects. */
   loadRecipe(worktreePath: string): Promise<RecipeLoadResult>
+  /** Computes which recipe targets the changed paths affect; never rejects. */
+  resolveTargets(
+    worktreePath: string,
+    changedPaths: string[],
+    recipe: RecipeLoadResult,
+  ): Promise<TargetResolution>
   onEvent(event: WorkspaceEvent): void
   /** Overridable for tests; defaults to a recursive fs.rm. */
   removeDir?: (path: string) => Promise<void>
@@ -219,7 +226,9 @@ export class WorkspaceManager {
 
       const recipe = await this.deps.loadRecipe(dir)
       if (signal.aborted) return
-      emit({ phase: 'ready', worktreePath: dir, changedPaths: pr.changedPaths, recipe })
+      const targets = await this.deps.resolveTargets(dir, pr.changedPaths, recipe)
+      if (signal.aborted) return
+      emit({ phase: 'ready', worktreePath: dir, changedPaths: pr.changedPaths, recipe, targets })
     } catch (error) {
       if (signal.aborted) return
       emit({

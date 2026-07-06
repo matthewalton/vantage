@@ -667,6 +667,18 @@ button.primary:disabled {
   line-height: 1.4;
 }
 
+.affected-reason {
+  color: var(--text-dim);
+  text-align: right;
+}
+
+.affected-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  margin-top: 6px;
+}
+
 .sidebar-reveal {
   position: absolute;
   top: 14px;

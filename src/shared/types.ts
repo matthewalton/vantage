@@ -80,6 +80,24 @@ export type RecipeLoadResult =
   /** No .vantage.yml in the repo — distinct so recipe inference can offer to draft one. */
   | { status: 'missing' }
 
+/** One recipe target the PR's changes reach, with why. */
+export interface AffectedTarget {
+  /** Recipe target name. */
+  name: string
+  /** The target's own workspace package has changed files. */
+  directlyChanged: boolean
+  /** Changed workspace packages the target's app depends on, transitively. */
+  via: string[]
+}
+
+export type TargetResolution =
+  /** Computed from the changed paths and the worktree's package graph; affected may be empty. */
+  | { status: 'resolved'; affected: AffectedTarget[]; globalPaths: string[] }
+  /** The recipe is missing or invalid, so there are no targets to resolve against. */
+  | { status: 'no-recipe' }
+  /** The worktree's package graph could not be read. */
+  | { status: 'error'; message: string }
+
 export type WorkspaceStep = 'fetching' | 'checking-out' | 'installing'
 
 export type WorkspaceState =
@@ -88,7 +106,13 @@ export type WorkspaceState =
   | { phase: 'needs-repo'; message: string | null }
   | { phase: 'needs-trust'; repoPath: string }
   | { phase: 'preparing'; step: WorkspaceStep; log: string[] }
-  | { phase: 'ready'; worktreePath: string; changedPaths: string[]; recipe: RecipeLoadResult }
+  | {
+      phase: 'ready'
+      worktreePath: string
+      changedPaths: string[]
+      recipe: RecipeLoadResult
+      targets: TargetResolution
+    }
   | { phase: 'error'; message: string; log: string[] }
 
 export interface WorkspaceEvent {

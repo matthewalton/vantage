@@ -1,0 +1,6 @@
+{
+  "name": "@acme/admin",
+  "devDependencies": {
+    "@acme/ui": "workspace:*"
+  }
+}

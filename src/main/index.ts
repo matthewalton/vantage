@@ -7,6 +7,7 @@ import { GitHubForge } from './forge/github'
 import { broadcast, registerIpc } from './ipc'
 import { loadRecipe } from './recipe/recipe'
 import { Session } from './session'
+import { resolveWorktreeTargets } from './targets/graph'
 import { createTokenStore } from './token-store'
 import { createCommandRunner } from './workspace/command'
 import { createRepoRegistry } from './workspace/repo-registry'
@@ -42,9 +43,10 @@ void app.whenReady().then(() => {
   const session = new Session(forge, createTokenStore(), (state) =>
     broadcast('auth:state-changed', state),
   )
+  const runner = createCommandRunner()
   const workspaces = new WorkspaceManager({
     registry: createRepoRegistry(join(app.getPath('userData'), 'repos.json')),
-    runner: createCommandRunner(),
+    runner,
     worktreeRoot: join(app.getPath('userData'), 'worktrees'),
     loadPullRequest: async (repo, number) => {
       const [detail, files] = await Promise.all([
@@ -54,6 +56,8 @@ void app.whenReady().then(() => {
       return { headSha: detail.headSha, changedPaths: files.map((file) => file.path) }
     },
     loadRecipe,
+    resolveTargets: (worktreePath, changedPaths, recipe) =>
+      resolveWorktreeTargets(worktreePath, changedPaths, recipe, runner),
     onEvent: (event) => broadcast('workspace:state', event),
   })
   registerIpc(session, workspaces)
