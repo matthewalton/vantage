@@ -536,6 +536,94 @@ button.primary:disabled {
   min-height: 0;
 }
 
+.workspace-panel {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.workspace-panel.centered-panel {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.workspace-panel h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.workspace-panel .placeholder {
+  max-width: 440px;
+  line-height: 1.5;
+}
+
+.workspace-panel code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  background: var(--bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.workspace-panel button {
+  border: 1px solid var(--border);
+  background: var(--pane-bg);
+  color: var(--text);
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.workspace-panel button:hover {
+  border-color: var(--accent);
+}
+
+.workspace-panel button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.workspace-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.workspace-step {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+
+.workspace-path {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  word-break: break-all;
+  max-width: 440px;
+}
+
+.workspace-log {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .sidebar-reveal {
   position: absolute;
   top: 14px;

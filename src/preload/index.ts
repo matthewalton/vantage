@@ -5,7 +5,9 @@ import type {
   PullRequestDetail,
   PullRequestFile,
   PullRequestSummary,
+  RepoLocateResult,
   SignInStart,
+  WorkspaceEvent,
 } from '../shared/types'
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
@@ -38,6 +40,17 @@ const api = {
       ipcRenderer.invoke('prs:detail', repo, number),
     fileContent: (repo: string, path: string, ref: string): Promise<string | null> =>
       ipcRenderer.invoke('prs:file-content', repo, path, ref),
+  },
+  workspace: {
+    open: (repo: string, number: number): Promise<void> =>
+      ipcRenderer.invoke('workspace:open', repo, number),
+    close: (repo: string, number: number): Promise<void> =>
+      ipcRenderer.invoke('workspace:close', repo, number),
+    trust: (repo: string): Promise<void> => ipcRenderer.invoke('workspace:trust', repo),
+    locateRepo: (repo: string): Promise<RepoLocateResult> =>
+      ipcRenderer.invoke('workspace:locate', repo),
+    onState: (callback: (event: WorkspaceEvent) => void): (() => void) =>
+      subscribe('workspace:state', callback),
   },
   openExternal: (url: string): Promise<void> => ipcRenderer.invoke('shell:open-external', url),
 }

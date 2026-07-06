@@ -4,6 +4,7 @@ import { Group, Panel, Separator } from 'react-resizable-panels'
 import type { PullRequestSummary } from '../../shared/types'
 import { initialLayout, layoutReducer, type MainPane } from './lib/layout'
 import PullRequestView from './pr/PullRequestView'
+import WorkspacePanel, { useWorkspace } from './workspace/WorkspacePanel'
 
 interface MainPaneProps {
   pane: MainPane
@@ -38,6 +39,7 @@ interface WorkspaceProps {
 
 export default function Workspace({ pr, onBack }: WorkspaceProps) {
   const [layout, dispatch] = useReducer(layoutReducer, initialLayout)
+  const workspaceState = useWorkspace(pr)
   const toggleMaximize = (pane: MainPane) => dispatch({ type: 'toggle-maximize', pane })
 
   const showDiff = layout.maximized !== 'app'
@@ -67,7 +69,7 @@ export default function Workspace({ pr, onBack }: WorkspaceProps) {
               maximized={layout.maximized === 'app'}
               onToggleMaximize={toggleMaximize}
             >
-              <p className="placeholder">The running application will render here</p>
+              <WorkspacePanel pr={pr} state={workspaceState} />
             </MainPaneContent>
           </Panel>
         )}

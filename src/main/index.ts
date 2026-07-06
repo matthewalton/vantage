@@ -7,6 +7,9 @@ import { GitHubForge } from './forge/github'
 import { broadcast, registerIpc } from './ipc'
 import { Session } from './session'
 import { createTokenStore } from './token-store'
+import { createCommandRunner } from './workspace/command'
+import { createRepoRegistry } from './workspace/repo-registry'
+import { WorkspaceManager } from './workspace/workspace'
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -38,7 +41,20 @@ void app.whenReady().then(() => {
   const session = new Session(forge, createTokenStore(), (state) =>
     broadcast('auth:state-changed', state),
   )
-  registerIpc(session)
+  const workspaces = new WorkspaceManager({
+    registry: createRepoRegistry(join(app.getPath('userData'), 'repos.json')),
+    runner: createCommandRunner(),
+    worktreeRoot: join(app.getPath('userData'), 'worktrees'),
+    loadPullRequest: async (repo, number) => {
+      const [detail, files] = await Promise.all([
+        session.getPullRequest(repo, number),
+        session.listPullRequestFiles(repo, number),
+      ])
+      return { headSha: detail.headSha, changedPaths: files.map((file) => file.path) }
+    },
+    onEvent: (event) => broadcast('workspace:state', event),
+  })
+  registerIpc(session, workspaces)
   void session.restore()
 
   createWindow()
@@ -48,10 +64,22 @@ void app.whenReady().then(() => {
       createWindow()
     }
   })
-})
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+  // Worktrees must not outlive the app; quitting waits for their teardown.
+  let disposed = false
+  app.on('before-quit', (event) => {
+    if (disposed) return
+    disposed = true
+    event.preventDefault()
+    void workspaces.disposeAll().finally(() => app.quit())
+  })
+
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') {
+      app.quit()
+    } else {
+      // The renderer is gone, so no PR is open anymore; free the disk now.
+      void workspaces.disposeAll()
+    }
+  })
 })

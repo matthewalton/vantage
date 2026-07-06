@@ -46,6 +46,25 @@ export interface PullRequestFile {
 
 export type AuthState = { status: 'signed-out' } | { status: 'signed-in'; user: ForgeUser }
 
+export type WorkspaceStep = 'fetching' | 'checking-out' | 'installing'
+
+export type WorkspaceState =
+  | { phase: 'starting' }
+  /** No usable local clone is known for the repo; message explains why. */
+  | { phase: 'needs-repo'; message: string | null }
+  | { phase: 'needs-trust'; repoPath: string }
+  | { phase: 'preparing'; step: WorkspaceStep; log: string[] }
+  | { phase: 'ready'; worktreePath: string; changedPaths: string[] }
+  | { phase: 'error'; message: string; log: string[] }
+
+export interface WorkspaceEvent {
+  repo: string
+  number: number
+  state: WorkspaceState
+}
+
+export type RepoLocateResult = { ok: true } | { ok: false; cancelled?: true; message?: string }
+
 export interface SignInStart {
   userCode: string
   verificationUri: string
