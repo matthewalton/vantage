@@ -14,5 +14,5 @@
     "skipLibCheck": true,
     "outDir": "out/types-web"
   },
-  "include": ["src/renderer/src", "src/preload/index.d.ts"]
+  "include": ["src/renderer/src", "src/preload/index.d.ts", "src/shared"]
 }

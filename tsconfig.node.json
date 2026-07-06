@@ -13,5 +13,5 @@
     "skipLibCheck": true,
     "outDir": "out/types-node"
   },
-  "include": ["src/main", "src/preload", "electron.vite.config.ts", "vitest.config.ts"]
+  "include": ["src/main", "src/preload", "src/shared", "electron.vite.config.ts", "vitest.config.ts"]
 }

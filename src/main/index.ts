@@ -2,6 +2,12 @@ import { join } from 'node:path'
 
 import { app, BrowserWindow } from 'electron'
 
+import { GITHUB_CLIENT_ID } from './config'
+import { GitHubForge } from './forge/github'
+import { broadcast, registerIpc } from './ipc'
+import { Session } from './session'
+import { createTokenStore } from './token-store'
+
 function createWindow(): void {
   const window = new BrowserWindow({
     title: 'Vantage',
@@ -28,6 +34,13 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  const forge = new GitHubForge({ clientId: GITHUB_CLIENT_ID })
+  const session = new Session(forge, createTokenStore(), (state) =>
+    broadcast('auth:state-changed', state),
+  )
+  registerIpc(session)
+  void session.restore()
+
   createWindow()
 
   app.on('activate', () => {
