@@ -1,4 +1,11 @@
-import type { AuthState, ForgeUser, PullRequestSummary, SignInStart } from '../shared/types'
+import type {
+  AuthState,
+  ForgeUser,
+  PullRequestDetail,
+  PullRequestFile,
+  PullRequestSummary,
+  SignInStart,
+} from '../shared/types'
 import { ForgeAuthError, type Forge, type TokenSet } from './forge/forge'
 import type { TokenStore } from './token-store'
 
@@ -87,12 +94,29 @@ export class Session {
     this.onChange(this.state)
   }
 
-  async listOpenPullRequests(): Promise<PullRequestSummary[]> {
+  listOpenPullRequests(): Promise<PullRequestSummary[]> {
+    return this.withToken((token) => this.forge.listOpenPullRequests(token))
+  }
+
+  getPullRequest(repo: string, number: number): Promise<PullRequestDetail> {
+    return this.withToken((token) => this.forge.getPullRequest(token, repo, number))
+  }
+
+  listPullRequestFiles(repo: string, number: number): Promise<PullRequestFile[]> {
+    return this.withToken((token) => this.forge.listPullRequestFiles(token, repo, number))
+  }
+
+  getFileContent(repo: string, path: string, ref: string): Promise<string | null> {
+    return this.withToken((token) => this.forge.getFileContent(token, repo, path, ref))
+  }
+
+  /** Runs a forge call with a fresh token; signs out if the forge rejects it. */
+  private async withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
     if (!this.tokens) {
       throw new Error('Not signed in')
     }
     try {
-      return await this.forge.listOpenPullRequests(await this.freshAccessToken())
+      return await call(await this.freshAccessToken())
     } catch (error) {
       if (error instanceof ForgeAuthError && error.code === 'unauthorized') {
         await this.signOut()

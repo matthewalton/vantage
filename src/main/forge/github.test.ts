@@ -163,6 +163,133 @@ describe('getAuthenticatedUser', () => {
   })
 })
 
+describe('getPullRequest', () => {
+  it('maps the pull to a detail with base and head refs and shas', async () => {
+    const { forge, calls } = forgeWithResponses([
+      jsonResponse({
+        number: 7,
+        title: 'Add sign-in',
+        body: 'Closes #3',
+        updated_at: '2026-07-01T10:00:00Z',
+        html_url: 'https://github.com/acme/app/pull/7',
+        user: { login: 'octocat' },
+        base: { ref: 'main', sha: 'base-sha', repo: { full_name: 'acme/app' } },
+        head: { ref: 'feature/sign-in', sha: 'head-sha' },
+      }),
+    ])
+
+    expect(await forge.getPullRequest('gho_token', 'acme/app', 7)).toEqual({
+      number: 7,
+      title: 'Add sign-in',
+      body: 'Closes #3',
+      repo: 'acme/app',
+      author: 'octocat',
+      updatedAt: '2026-07-01T10:00:00Z',
+      url: 'https://github.com/acme/app/pull/7',
+      baseRef: 'main',
+      headRef: 'feature/sign-in',
+      baseSha: 'base-sha',
+      headSha: 'head-sha',
+    })
+    expect(calls[0].url).toBe('https://api.github.com/repos/acme/app/pulls/7')
+  })
+
+  it('maps a missing body to an empty string', async () => {
+    const { forge } = forgeWithResponses([
+      jsonResponse({
+        number: 7,
+        title: 'No description',
+        body: null,
+        updated_at: '2026-07-01T10:00:00Z',
+        html_url: 'https://github.com/acme/app/pull/7',
+        user: null,
+        base: { ref: 'main', sha: 'b', repo: { full_name: 'acme/app' } },
+        head: { ref: 'f', sha: 'h' },
+      }),
+    ])
+
+    const detail = await forge.getPullRequest('gho_token', 'acme/app', 7)
+    expect(detail.body).toBe('')
+    expect(detail.author).toBe('unknown')
+  })
+})
+
+describe('listPullRequestFiles', () => {
+  const rawFile = (filename: string, status: string, previous?: string) => ({
+    filename,
+    status,
+    additions: 3,
+    deletions: 1,
+    ...(previous ? { previous_filename: previous } : {}),
+  })
+
+  it('maps statuses and rename paths', async () => {
+    const { forge } = forgeWithResponses([
+      jsonResponse([
+        rawFile('src/new.ts', 'added'),
+        rawFile('src/changed.ts', 'modified'),
+        rawFile('src/gone.ts', 'removed'),
+        rawFile('src/after.ts', 'renamed', 'src/before.ts'),
+      ]),
+    ])
+
+    const files = await forge.listPullRequestFiles('gho_token', 'acme/app', 7)
+    expect(files.map((f) => f.status)).toEqual(['added', 'modified', 'removed', 'renamed'])
+    expect(files[3].previousPath).toBe('src/before.ts')
+    expect(files[0].previousPath).toBeNull()
+    expect(files[0]).toMatchObject({ additions: 3, deletions: 1 })
+  })
+
+  it('pages through full batches until a short page arrives', async () => {
+    const fullPage = Array.from({ length: 100 }, (_, i) => rawFile(`f${i}.ts`, 'modified'))
+    const { forge, calls } = forgeWithResponses([
+      jsonResponse(fullPage),
+      jsonResponse([rawFile('last.ts', 'added')]),
+    ])
+
+    const files = await forge.listPullRequestFiles('gho_token', 'acme/app', 7)
+    expect(files).toHaveLength(101)
+    expect(calls[0].url).toContain('per_page=100&page=1')
+    expect(calls[1].url).toContain('per_page=100&page=2')
+  })
+})
+
+describe('getFileContent', () => {
+  it('requests the raw file at the ref with path segments encoded', async () => {
+    const { forge, calls } = forgeWithResponses([new Response('const x = 1\n', { status: 200 })])
+
+    expect(await forge.getFileContent('gho_token', 'acme/app', 'src/a b/x.ts', 'head-sha')).toBe(
+      'const x = 1\n',
+    )
+    expect(calls[0].url).toBe(
+      'https://api.github.com/repos/acme/app/contents/src/a%20b/x.ts?ref=head-sha',
+    )
+    const headers = calls[0].init?.headers as Record<string, string>
+    expect(headers.Accept).toBe('application/vnd.github.raw+json')
+  })
+
+  it('returns null when the file does not exist at the ref', async () => {
+    const { forge } = forgeWithResponses([new Response('Not Found', { status: 404 })])
+
+    expect(await forge.getFileContent('gho_token', 'acme/app', 'missing.ts', 'base-sha')).toBeNull()
+  })
+
+  it('returns null for binary content', async () => {
+    const { forge } = forgeWithResponses([new Response('PNG\u0000binary', { status: 200 })])
+
+    expect(await forge.getFileContent('gho_token', 'acme/app', 'logo.png', 'head-sha')).toBeNull()
+  })
+
+  it('raises unauthorized on a 401 so callers can clear the token', async () => {
+    const { forge } = forgeWithResponses([new Response('{}', { status: 401 })])
+
+    await expect(forge.getFileContent('stale', 'acme/app', 'x.ts', 'sha')).rejects.toMatchObject({
+      name: 'ForgeAuthError',
+      code: 'unauthorized',
+    })
+  })
+})
+
 describe('listOpenPullRequests', () => {
   it('maps search results to PR summaries', async () => {
     const { forge, calls } = forgeWithResponses([

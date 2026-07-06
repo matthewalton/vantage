@@ -32,3 +32,7 @@ All GitHub I/O lives behind the `Forge` interface (`src/main/forge/forge.ts`); `
 ## Layout
 
 The window is three regions: the **diff pane** and the **app pane** side by side (never tabbed — simultaneity is the point), plus a collapsible **agent sidebar**. Panes are resizable and either main pane can maximize.
+
+## Reviewing a PR
+
+Opening a PR from the list fills the diff pane: metadata and rendered description up top, a changed-file tree (single-child directories collapse, GitHub-style), and a Monaco diff editor with side-by-side/inline toggle. File contents are fetched from the forge at the PR's base and head SHAs — no local checkout involved — and cached per file, so navigation is instant on revisit. `j`/`k` walk the file tree in display order; `Esc` returns to the PR list. Binary or unavailable files fall back to a link out to GitHub.

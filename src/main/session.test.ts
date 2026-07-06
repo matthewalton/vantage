@@ -34,6 +34,9 @@ function makeForge(overrides: Partial<Forge> = {}): Forge {
     refreshAccessToken: vi.fn().mockResolvedValue(rotatedTokens),
     getAuthenticatedUser: vi.fn().mockResolvedValue(user),
     listOpenPullRequests: vi.fn().mockResolvedValue([]),
+    getPullRequest: vi.fn(),
+    listPullRequestFiles: vi.fn().mockResolvedValue([]),
+    getFileContent: vi.fn().mockResolvedValue(null),
     ...overrides,
   }
 }
@@ -58,7 +61,12 @@ function makeSession(
 ): { session: Session; states: AuthState[]; clock: { now: number } } {
   const states: AuthState[] = []
   const clock = { now: NOW }
-  const session = new Session(forge, store, (state) => states.push(state), () => clock.now)
+  const session = new Session(
+    forge,
+    store,
+    (state) => states.push(state),
+    () => clock.now,
+  )
   return { session, states, clock }
 }
 
@@ -89,9 +97,7 @@ describe('restore', () => {
 
   it('clears stored tokens when the refresh token is rejected', async () => {
     const forge = makeForge({
-      refreshAccessToken: vi
-        .fn()
-        .mockRejectedValue(new ForgeAuthError('expired', 'unauthorized')),
+      refreshAccessToken: vi.fn().mockRejectedValue(new ForgeAuthError('expired', 'unauthorized')),
     })
     const store = makeStore(expiredTokens)
     const { session } = makeSession(forge, store)

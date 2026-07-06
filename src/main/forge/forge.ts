@@ -1,6 +1,11 @@
-import type { ForgeUser, PullRequestSummary } from '../../shared/types'
+import type {
+  ForgeUser,
+  PullRequestDetail,
+  PullRequestFile,
+  PullRequestSummary,
+} from '../../shared/types'
 
-export type { ForgeUser, PullRequestSummary }
+export type { ForgeUser, PullRequestDetail, PullRequestFile, PullRequestSummary }
 
 export interface DeviceCodeGrant {
   deviceCode: string
@@ -27,6 +32,13 @@ export interface Forge {
   refreshAccessToken(refreshToken: string): Promise<TokenSet>
   getAuthenticatedUser(token: string): Promise<ForgeUser>
   listOpenPullRequests(token: string): Promise<PullRequestSummary[]>
+  getPullRequest(token: string, repo: string, number: number): Promise<PullRequestDetail>
+  listPullRequestFiles(token: string, repo: string, number: number): Promise<PullRequestFile[]>
+  /**
+   * Text content of a file at a ref, or null when it does not exist there or
+   * is binary. Refs come from PullRequestDetail's baseSha/headSha.
+   */
+  getFileContent(token: string, repo: string, path: string, ref: string): Promise<string | null>
 }
 
 export class ForgeAuthError extends Error {

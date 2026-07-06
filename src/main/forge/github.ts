@@ -3,9 +3,12 @@ import {
   type DeviceCodeGrant,
   type Forge,
   type ForgeUser,
+  type PullRequestDetail,
+  type PullRequestFile,
   type PullRequestSummary,
   type TokenSet,
 } from './forge'
+import type { FileStatus } from '../../shared/types'
 
 const OAUTH_BASE = 'https://github.com'
 const API_BASE = 'https://api.github.com'
@@ -50,6 +53,29 @@ interface SearchIssuesResponse {
     pull_request?: { html_url: string }
   }>
 }
+
+interface PullResponse {
+  number: number
+  title: string
+  body: string | null
+  updated_at: string
+  html_url: string
+  user: { login: string } | null
+  base: { ref: string; sha: string; repo: { full_name: string } }
+  head: { ref: string; sha: string }
+}
+
+interface PullFileResponse {
+  filename: string
+  previous_filename?: string
+  status: string
+  additions: number
+  deletions: number
+}
+
+const FILES_PER_PAGE = 100
+// GitHub stops listing files at 3000; past that the API returns empty pages.
+const MAX_FILE_PAGES = 30
 
 const defaultSleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
@@ -170,6 +196,77 @@ export class GitHubForge implements Forge {
     }))
   }
 
+  async getPullRequest(token: string, repo: string, number: number): Promise<PullRequestDetail> {
+    const body = await this.getApi<PullResponse>(`/repos/${repo}/pulls/${number}`, token)
+    return {
+      number: body.number,
+      title: body.title,
+      body: body.body ?? '',
+      repo: body.base.repo.full_name,
+      author: body.user?.login ?? 'unknown',
+      updatedAt: body.updated_at,
+      url: body.html_url,
+      baseRef: body.base.ref,
+      headRef: body.head.ref,
+      baseSha: body.base.sha,
+      headSha: body.head.sha,
+    }
+  }
+
+  async listPullRequestFiles(
+    token: string,
+    repo: string,
+    number: number,
+  ): Promise<PullRequestFile[]> {
+    const files: PullRequestFile[] = []
+    for (let page = 1; page <= MAX_FILE_PAGES; page++) {
+      const batch = await this.getApi<PullFileResponse[]>(
+        `/repos/${repo}/pulls/${number}/files?per_page=${FILES_PER_PAGE}&page=${page}`,
+        token,
+      )
+      files.push(
+        ...batch.map((file) => ({
+          path: file.filename,
+          previousPath: file.previous_filename ?? null,
+          status: toFileStatus(file.status),
+          additions: file.additions,
+          deletions: file.deletions,
+        })),
+      )
+      if (batch.length < FILES_PER_PAGE) break
+    }
+    return files
+  }
+
+  async getFileContent(
+    token: string,
+    repo: string,
+    path: string,
+    ref: string,
+  ): Promise<string | null> {
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/')
+    const response = await this.fetch(
+      `${API_BASE}/repos/${repo}/contents/${encodedPath}?ref=${encodeURIComponent(ref)}`,
+      {
+        headers: {
+          // Raw media type streams the file itself, up to 100 MB.
+          Accept: 'application/vnd.github.raw+json',
+          Authorization: `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+        },
+      },
+    )
+    if (response.status === 401) {
+      throw new ForgeAuthError('GitHub token is no longer valid', 'unauthorized')
+    }
+    if (response.status === 404) return null
+    if (!response.ok) {
+      throw new Error(`GitHub API request failed: ${response.status} ${path}@${ref}`)
+    }
+    const text = await response.text()
+    return text.includes('\u0000') ? null : text
+  }
+
   private async postForm<T>(url: string, params: Record<string, string>): Promise<T> {
     const response = await this.fetch(url, {
       method: 'POST',
@@ -200,6 +297,20 @@ export class GitHubForge implements Forge {
       throw new Error(`GitHub API request failed: ${response.status} ${path}`)
     }
     return response.json() as Promise<T>
+  }
+}
+
+function toFileStatus(status: string): FileStatus {
+  switch (status) {
+    case 'added':
+    case 'copied':
+      return 'added'
+    case 'removed':
+      return 'removed'
+    case 'renamed':
+      return 'renamed'
+    default:
+      return 'modified'
   }
 }
 

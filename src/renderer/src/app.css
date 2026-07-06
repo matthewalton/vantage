@@ -84,12 +84,16 @@ body {
 .pane-body {
   flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .placeholder {
   color: var(--text-dim);
+}
+
+.pane-body > .placeholder {
+  margin: auto;
 }
 
 .resize-handle {
@@ -290,6 +294,246 @@ button.primary:disabled {
 .pr-meta {
   font-size: 12px;
   color: var(--text-dim);
+}
+
+.pr-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pr-view > .screen-message {
+  margin: auto;
+}
+
+.pr-view-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.pr-view-header button {
+  border: 1px solid var(--border);
+  background: var(--pane-bg);
+  color: var(--text);
+  padding: 4px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pr-view-header button:hover {
+  border-color: var(--accent);
+}
+
+.pr-view-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.pr-view-title h1 {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pr-view-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.pr-description {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  max-height: 35%;
+  overflow-y: auto;
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pr-description h1,
+.pr-description h2,
+.pr-description h3 {
+  font-size: 13px;
+  margin: 10px 0 4px;
+}
+
+.pr-description p,
+.pr-description ul,
+.pr-description ol,
+.pr-description pre,
+.pr-description table {
+  margin: 6px 0;
+}
+
+.pr-description ul,
+.pr-description ol {
+  padding-left: 20px;
+}
+
+.pr-description code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 12px;
+  background: var(--bg);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.pr-description pre {
+  background: var(--bg);
+  padding: 8px 10px;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.pr-description pre code {
+  padding: 0;
+}
+
+.pr-description a {
+  color: var(--accent);
+}
+
+.pr-description img {
+  max-width: 100%;
+}
+
+.pr-view-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.pr-files {
+  width: 230px;
+  flex-shrink: 0;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  padding: 8px 6px;
+}
+
+.file-tree,
+.file-tree ul {
+  list-style: none;
+}
+
+.file-tree ul {
+  padding-left: 12px;
+}
+
+.tree-dir {
+  display: block;
+  color: var(--text-dim);
+  font-size: 11px;
+  padding: 3px 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tree-file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 6px;
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+  color: var(--text);
+  cursor: pointer;
+  font-size: 12px;
+  text-align: left;
+}
+
+.tree-file:hover {
+  background: var(--border);
+}
+
+.tree-file.selected {
+  background: rgba(79, 143, 247, 0.2);
+}
+
+.file-status {
+  width: 11px;
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.status-added {
+  color: #7ee2a8;
+}
+
+.status-removed {
+  color: #f28b82;
+}
+
+.status-modified {
+  color: #f7cf6d;
+}
+
+.status-renamed {
+  color: #9aa7ff;
+}
+
+.file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-counts {
+  display: flex;
+  gap: 4px;
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+.file-counts .added {
+  color: #7ee2a8;
+}
+
+.file-counts .removed {
+  color: #f28b82;
+}
+
+.pr-diff {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pr-diff > .screen-message {
+  margin: auto;
+}
+
+.pr-diff-path {
+  padding: 6px 10px;
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.diff-editor {
+  flex: 1;
+  min-height: 0;
 }
 
 .sidebar-reveal {

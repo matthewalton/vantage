@@ -1,17 +1,19 @@
-import { useReducer } from 'react'
+import { useReducer, type ReactNode } from 'react'
 import { Group, Panel, Separator } from 'react-resizable-panels'
 
+import type { PullRequestSummary } from '../../shared/types'
 import { initialLayout, layoutReducer, type MainPane } from './lib/layout'
+import PullRequestView from './pr/PullRequestView'
 
 interface MainPaneProps {
   pane: MainPane
   title: string
-  placeholder: string
   maximized: boolean
   onToggleMaximize: (pane: MainPane) => void
+  children: ReactNode
 }
 
-function MainPaneContent({ pane, title, placeholder, maximized, onToggleMaximize }: MainPaneProps) {
+function MainPaneContent({ pane, title, maximized, onToggleMaximize, children }: MainPaneProps) {
   return (
     <section className="pane" aria-label={title}>
       <header className="pane-header">
@@ -24,14 +26,17 @@ function MainPaneContent({ pane, title, placeholder, maximized, onToggleMaximize
           {maximized ? '⤡' : '⤢'}
         </button>
       </header>
-      <div className="pane-body">
-        <p className="placeholder">{placeholder}</p>
-      </div>
+      <div className="pane-body">{children}</div>
     </section>
   )
 }
 
-export default function Workspace() {
+interface WorkspaceProps {
+  pr: PullRequestSummary
+  onBack: () => void
+}
+
+export default function Workspace({ pr, onBack }: WorkspaceProps) {
   const [layout, dispatch] = useReducer(layoutReducer, initialLayout)
   const toggleMaximize = (pane: MainPane) => dispatch({ type: 'toggle-maximize', pane })
 
@@ -46,10 +51,11 @@ export default function Workspace() {
             <MainPaneContent
               pane="diff"
               title="Diff"
-              placeholder="PR diff will render here"
               maximized={layout.maximized === 'diff'}
               onToggleMaximize={toggleMaximize}
-            />
+            >
+              <PullRequestView pr={pr} onBack={onBack} />
+            </MainPaneContent>
           </Panel>
         )}
         {showDiff && showApp && <Separator className="resize-handle" />}
@@ -58,10 +64,11 @@ export default function Workspace() {
             <MainPaneContent
               pane="app"
               title="App"
-              placeholder="The running application will render here"
               maximized={layout.maximized === 'app'}
               onToggleMaximize={toggleMaximize}
-            />
+            >
+              <p className="placeholder">The running application will render here</p>
+            </MainPaneContent>
           </Panel>
         )}
         {!layout.sidebarCollapsed && (

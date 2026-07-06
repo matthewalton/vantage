@@ -11,9 +11,10 @@ type ListState =
 
 interface PullRequestsProps {
   user: ForgeUser
+  onOpen: (pr: PullRequestSummary) => void
 }
 
-export default function PullRequests({ user }: PullRequestsProps) {
+export default function PullRequests({ user, onOpen }: PullRequestsProps) {
   const [state, setState] = useState<ListState>({ status: 'loading' })
 
   const load = useCallback(() => {
@@ -74,8 +75,8 @@ export default function PullRequests({ user }: PullRequestsProps) {
                 <button
                   type="button"
                   className="pr-row"
-                  onClick={() => void window.vantage.openExternal(pr.url)}
-                  title="Open on GitHub (in-app review comes next)"
+                  onClick={() => onOpen(pr)}
+                  title="Open pull request"
                 >
                   <span className="pr-repo">{pr.repo}</span>
                   <span className="pr-title">
